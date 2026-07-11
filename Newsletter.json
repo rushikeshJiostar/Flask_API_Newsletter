@@ -1,0 +1,692 @@
+{
+  "name": "Existing Dataset Email (StarIntel)",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "1xtQQ1eQuvcYgO6c54c7g65l7cGqZN_YSSgStHFvARho",
+          "mode": "list",
+          "cachedResultName": "Startup Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1xtQQ1eQuvcYgO6c54c7g65l7cGqZN_YSSgStHFvARho/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1374023458,
+          "mode": "list",
+          "cachedResultName": "News_Log_V2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1xtQQ1eQuvcYgO6c54c7g65l7cGqZN_YSSgStHFvARho/edit#gid=1374023458"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        -64
+      ],
+      "id": "22b003cf-91c6-4961-9d16-f4b62173e801",
+      "name": "Google Sheets Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "YDTrKg9xX5EYtjgJ",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date();\nconst sevenDaysAgo = new Date();\nsevenDaysAgo.setDate(now.getDate() - 8);\n\nconst filtered = $input.all().filter(item => {\n  const dateStr = item.json.Published;\n\n  if (!dateStr) return false;\n\n  const newsDate = new Date(dateStr);\n\n  return newsDate >= sevenDaysAgo && newsDate <= now;\n});\n\n// If no new news found\nif (filtered.length === 0) {\n  return [\n    {\n      json: {\n        status: \"no_new_news\",\n        message: \"No news updates found in last 7 days\"\n      }\n    }\n  ];\n}\n\nreturn filtered;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -288,
+        -64
+      ],
+      "id": "69da832f-589d-4989-868e-e1430a5fcd4b",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().slice(0, 12);"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        -64
+      ],
+      "id": "4986ea08-dbff-4dfe-9539-d8141e3da2c2",
+      "name": "Top_News"
+    },
+    {
+      "parameters": {
+        "jsCode": "const seen = new Set();\n\nreturn $input.all().filter(item => {\n  const key = item.json.Title;\n  if (seen.has(key)) return false;\n  seen.add(key);\n  return true;\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        -64
+      ],
+      "id": "25a8a04f-c94b-43c5-bfca-a44845441f5a",
+      "name": "Deduplicate"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().sort((a, b) => {\n  return new Date(b.json.Published) - new Date(a.json.Published);\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        -64
+      ],
+      "id": "7e59e9bd-ec4b-4b00-baad-412bfc8a8cde",
+      "name": "Sort By latest news"
+    },
+    {
+      "parameters": {
+        "sendTo": "ishika.gupta@jiostar.com",
+        "subject": "StarLab Newsletter",
+        "message": "={{$json.html}}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2256,
+        -48
+      ],
+      "id": "4ac5bf7b-0ca7-4d82-add1-573c19e49e78",
+      "name": "Send a message",
+      "webhookId": "0a5ffc94-b214-4233-8f2f-da5ed6999dc9",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "BVw5S3aSXGLG6AvS",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const allItems = $input.all();\n\n// find macro trends object\nconst macroItem = allItems.find(\n  item => item.json.macroTrends\n);\n\nconst macroTrends = macroItem?.json?.macroTrends || [];\n\n// actual news items\nconst items = allItems.filter(\n  item => item.json.Title\n);\n\n// try {\n//   macroTrends = JSON.parse($('Macro Trends AI Agent').first().json.output);\n// } catch (e) {\n//   macroTrends = [\n//     \"AI startup momentum remained strong this week.\",\n//     \"Growth-stage funding activity continued accelerating.\",\n//     \"Strategic investors remained active across startup ecosystems.\"\n//   ];\n// }\n\n\n\n// ── Filter: last 7 days by Fetched At ────────────────────────────────────\nconst now = new Date();\nconst sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);\n\nconst recentItems = items.filter(item => {\n  const fetched = new Date(item.json[\"Fetched At\"]);\n  return fetched >= sevenDaysAgo && fetched <= now;\n});\n\n// ── Empty State HTML ─────────────────────────────────────────────────────\nif (recentItems.length === 0) {\n\n  const html = `\n  <!DOCTYPE html>\n  <html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  </head>\n\n  <body style=\"margin:0; padding:0; background-color:#f4f6fb; font-family:'Helvetica Neue', Arial, sans-serif;\">\n\n  <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4f6fb; padding:32px 0;\">\n  <tr>\n  <td align=\"center\">\n\n  <table width=\"680\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:680px; width:100%;\">\n\n    <!-- HEADER -->\n    <tr>\n      <td style=\"background:linear-gradient(135deg,#1a1a2e 0%,#16213e 60%,#0f3460 100%);\n                border-radius:12px 12px 0 0;\n                padding:36px 32px 28px 32px;\">\n\n        <p style=\"margin:0 0 6px 0;\n                  font-size:11px;\n                  letter-spacing:3px;\n                  color:#7ec8e3;\n                  text-transform:uppercase;\n                  font-weight:600;\">\n          Startup Intelligence\n        </p>\n\n        <h1 style=\"margin:0 0 8px 0;\n                  font-size:28px;\n                  font-weight:800;\n                  color:#ffffff;\n                  line-height:1.2;\">\n          Weekly Startup Brief\n        </h1>\n\n        <p style=\"margin:0;\n                  font-size:14px;\n                  color:#94a3b8;\">\n          No major startup updates detected in the last 7 days\n        </p>\n\n      </td>\n    </tr>\n\n    <!-- STATS BAR -->\n    <tr>\n      <td style=\"background:#0f3460; padding:14px 32px;\">\n        <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n          <tr>\n\n            <td align=\"center\">\n              <p style=\"margin:0;\n                        font-size:20px;\n                        font-weight:800;\n                        color:#7ec8e3;\">\n                📰 0\n              </p>\n\n              <p style=\"margin:2px 0 0 0;\n                        font-size:10px;\n                        color:#94a3b8;\n                        text-transform:uppercase;\n                        letter-spacing:1px;\">\n                Total Stories\n              </p>\n            </td>\n\n          </tr>\n        </table>\n      </td>\n    </tr>\n\n    <!-- BODY -->\n    <tr>\n      <td style=\"background:#f9fafc; padding:40px 32px;\">\n\n        <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n\n          <tr>\n            <td align=\"center\"\n                style=\"background:#ffffff;\n                      border-radius:12px;\n                      padding:50px 30px;\n                      border:1px solid #e8eaf0;\">\n\n              <div style=\"font-size:54px; margin-bottom:16px;\">\n                💤\n              </div>\n\n              <h2 style=\"margin:0 0 12px 0;\n                        font-size:24px;\n                        color:#1a1a2e;\">\n                Quiet Week in Startups\n              </h2>\n\n              <p style=\"margin:0;\n                        font-size:15px;\n                        line-height:1.7;\n                        color:#64748b;\n                        max-width:480px;\">\n                No significant startup funding, acquisitions, or notable announcements\n                were captured in the monitoring pipeline during the past 7 days.\n              </p>\n\n            </td>\n          </tr>\n\n          <!-- Monitoring Status -->\n          <tr>\n            <td style=\"padding-top:24px;\">\n\n              <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n\n                <tr>\n                  <td style=\"background:#ffffff;\n                            border-left:4px solid #7ec8e3;\n                            padding:18px 20px;\n                            border-radius:0 8px 8px 0;\">\n\n                    <p style=\"margin:0 0 6px 0;\n                              font-size:13px;\n                              font-weight:700;\n                              color:#1a1a2e;\">\n                      📡 Monitoring Status\n                    </p>\n\n                    <p style=\"margin:0;\n                              font-size:13px;\n                              color:#555;\n                              line-height:1.6;\">\n                      The automated intelligence pipeline is active and continuously\n                      scanning startup ecosystem updates across configured sources.\n                    </p>\n\n                  </td>\n                </tr>\n\n              </table>\n\n            </td>\n          </tr>\n\n        </table>\n\n      </td>\n    </tr>\n\n    <!-- FOOTER -->\n    <tr>\n      <td style=\"background:#1a1a2e;\n                border-radius:0 0 12px 12px;\n                padding:24px 32px;\n                text-align:center;\">\n\n        <p style=\"margin:0 0 6px 0;\n                  font-size:13px;\n                  color:#7ec8e3;\n                  font-weight:600;\">\n          Startup Tracker Intelligence\n        </p>\n\n        <p style=\"margin:0;\n                  font-size:11px;\n                  color:#64748b;\n                  line-height:1.6;\">\n\n          Auto-generated · ${new Date().toUTCString()}<br>\n          No qualifying news stories detected in the past 7 days\n\n        </p>\n\n      </td>\n    </tr>\n\n  </table>\n\n  </td>\n  </tr>\n  </table>\n\n  </body>\n  </html>\n  `;\n\n  return [{ json: { htmlContent: html } }];\n}\n\n// ── Categorise ────────────────────────────────────────────────────────────\nconst funding = [];\nconst acquisition = [];\nconst other = [];\n\nrecentItems.forEach(item => {\n  const insight = (item.json.Insights || \"\").toLowerCase();\n\n  if (insight.includes(\"funding\")) {\n    funding.push(item.json);\n  } else if (insight.includes(\"acquisition\")) {\n    acquisition.push(item.json);\n  } else {\n    other.push(item.json);\n  }\n});\n\n// ── Date formatter ────────────────────────────────────────────────────────\nconst fmt = d =>\n  new Date(d).toLocaleDateString(\"en-US\", {\n    month: \"short\",\n    day: \"numeric\",\n    year: \"numeric\"\n  });\n\nconst dates = recentItems.map(i => new Date(i.json.Published));\nconst minDate = fmt(Math.min(...dates));\nconst maxDate = fmt(Math.max(...dates));\n\nconst dateRange =\n  minDate === maxDate\n    ? minDate\n    : `${minDate} – ${maxDate}`;\n// ── Card builder ──────────────────────────────────────────────────────────\nconst card = (item, accentColor) => `\n<tr>\n  <td style=\"padding:0 0 18px 0;\">\n\n    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"\n      style=\"background:#ffffff;\n             border:1px solid #f1f5f9;\">\n\n      <tr>\n        <td style=\"padding:18px 18px 16px 18px;\n                   border-left:4px solid ${accentColor};\">\n\n          <p style=\"margin:0 0 10px 0;\n                    font-size:11px;\n                    font-weight:800;\n                    letter-spacing:1px;\n                    text-transform:uppercase;\n                    color:${accentColor};\">\n            ${item[\"Startup Name\"] || \"STARTUP\"}\n          </p>\n\n          <p style=\"margin:0 0 10px 0;\n                    font-size:16px;\n                    line-height:1.45;\n                    font-weight:700;\n                    color:#111827;\">\n            ${item.Title}\n          </p>\n\n          <p style=\"margin:0 0 14px 0;\n          font-size:13px;\n          line-height:1.6;\n          color:#4b5563;\n          font-style:italic;\">\n          ${(item.Insights || item.output || \"\").replace(/\"/g, '')}\n           </p>\n\n          <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n            <tr>\n\n              <td width=\"120\" valign=\"middle\">\n                <a href=\"${item.Link}\"\n                   target=\"_blank\"\n                   style=\"background:${accentColor};\n                          color:#ffffff;\n                          padding:10px 14px;\n                          display:inline-block;\n                          text-decoration:none;\n                          font-size:12px;\n                          font-weight:700;\n                          border-radius:3px;\">\n                  Read Article →\n                </a>\n              </td>\n\n              <td valign=\"middle\"\n                style=\"font-size:11px;\n                       color:#9ca3af;\n                       line-height:1.5;\n                       font-family:'Segoe UI', Arial, sans-serif;\">\n                ${fmt(item.Published)} \n              </td>\n\n            </tr>\n          </table>\n\n        </td>\n      </tr>\n    </table>\n\n  </td>\n</tr>\n`;\n// ── Section builder ───────────────────────────────────────────────────────\nconst section = (emoji, title, subtitle, items, accent) => {\n  if (!items.length) return \"\";\n\n  return `\n  <tr>\n    <td style=\"padding:0 36px 30px 36px;\">\n\n      <table width=\"100%\">\n        <tr>\n          <td>\n            <p style=\"margin:0;\n                      font-size:16px;\n                      font-weight:800;\n                      color:#1f2937;\">\n              ${emoji} ${title}\n            </p>\n\n            <p style=\"margin:6px 0 18px 0;\n                      font-size:11px;\n                      text-transform:uppercase;\n                      letter-spacing:1.4px;\n                      color:#9ca3af;\">\n              ${subtitle}\n            </p>\n          </td>\n\n          <td align=\"right\" valign=\"top\">\n            <span style=\"background:#fee2e2;\n                         color:${accent};\n                         font-size:10px;\n                         font-weight:700;\n                         padding:4px 10px;\n                         border-radius:20px;\">\n              ${items.length} ${items.length === 1 ? \"story\" : \"stories\"}\n            </span>\n          </td>\n        </tr>\n      </table>\n\n      <table width=\"100%\">\n        ${items.map(i => card(i, accent)).join(\"\")}\n      </table>\n\n    </td>\n  </tr>\n  `;\n};\n// ── Spotlight ─────────────────────────────────────────────────────────────\nconst spotlightRows = recentItems.slice(0, 1).map((item, idx) => `\n<tr>\n  <td style=\"padding:14px 0;\n             border-bottom:1px solid #e5e7eb;\">\n\n    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n      <tr>\n\n        <td width=\"50\" valign=\"top\"\n            style=\"font-size:32px;\n                   font-weight:800;\n                   color:#e5e7eb;\">\n          ${String(idx + 1).padStart(2, \"0\")}\n        </td>\n\n        <td valign=\"top\">\n          <p style=\"margin:0;\n                    font-size:16px;\n                    line-height:1.45;\n                    font-weight:700;\n                    color:#111827;\">\n            ${item.json.Title}\n          </p>\n        </td>\n\n        <td align=\"right\"\n            valign=\"top\"\n            style=\"font-size:11px;\n                   color:#9ca3af;\">\n          ${item.json[\"Startup Name\"] || \"\"}\n        </td>\n\n      </tr>\n    </table>\n\n  </td>\n</tr>\n`).join(\"\");\n\n// ── Stats ─────────────────────────────────────────────────────────────────\nconst uniqueSources =\n  [...new Set(recentItems.map(i => i.json.Source).filter(Boolean))].length;\n\n// ── Final HTML ────────────────────────────────────────────────────────────\nconst html = `\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n</head>\n\n<body style=\"margin:0;\n             padding:0;\n             background:#eef2f7;\n             font-family:Arial, Helvetica, sans-serif;\">\n\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"\n       style=\"background:#eef2f7; padding:18px 0;\">\n\n<tr>\n<td align=\"center\">\n\n<table width=\"700\"\n       cellpadding=\"0\"\n       cellspacing=\"0\"\n       border=\"0\"\n       style=\"width:700px; background:#ffffff;\">\n\n  <!-- HEADER -->\n  <tr>\n    <td bgcolor=\"#123d73\" style=\"background:#123d73; padding:24px;\">\n\n      <p style=\"margin:0 0 10px 0;\n                font-size:10px;\n                letter-spacing:3px;\n                color:#7dd3fc;\n                font-weight:800;\">\n        STARTUP INTELLIGENCE\n      </p>\n\n      <h1 style=\"margin:0;\n                 font-size:28px;\n                 line-height:1.2;\n                 font-weight:800;\n                 color:#ffffff;\">\n        Weekly Startup Brief\n      </h1>\n\n       <p style=\"margin:10px 0 0 0;\n                font-size:13px;\n                color:#cbd5e1;\">\n         ${dateRange} &nbsp; • &nbsp; ${recentItems.length} Stories curated for you\n      </p>\n\n    </td>\n  </tr>\n\n  <!-- STATS -->\n  <tr>\n    <td style=\"background:#123d73; padding:18px 24px;\">\n      <table width=\"100%\">\n        <tr>\n\n          <td align=\"center\">\n            <div style=\"font-size:22px; color:#ffffff; font-weight:800;\">📰 ${recentItems.length}</div>\n            <div style=\"font-size:10px; color:#bfdbfe; margin-top:4px;\">TOTAL STORIES</div>\n          </td>\n\n          <td align=\"center\">\n            <div style=\"font-size:22px; color:#ffffff; font-weight:800;\">💰 ${funding.length}</div>\n            <div style=\"font-size:10px; color:#bfdbfe; margin-top:4px;\">FUNDING ROUNDS</div>\n          </td>\n\n          <td align=\"center\">\n            <div style=\"font-size:22px; color:#ffffff; font-weight:800;\">🤝 ${acquisition.length}</div>\n            <div style=\"font-size:10px; color:#bfdbfe; margin-top:4px;\">ACQUISITIONS</div>\n          </td>\n\n          <td align=\"center\">\n            <div style=\"font-size:22px; color:#ffffff; font-weight:800;\">🌐 ${uniqueSources}</div>\n            <div style=\"font-size:10px; color:#bfdbfe; margin-top:4px;\">SOURCES</div>\n          </td>\n\n        </tr>\n      </table>\n    </td>\n  </tr>\n\n  <!-- BODY -->\n  <tr>\n    <td style=\"background:#f8fafc; padding:28px 36px;\">\n\n      <p style=\"margin:0;\n                font-size:22px;\n                font-weight:800;\n                color:#1f2937;\">\n        🧪 This Week's Spotlight\n      </p>\n\n      <p style=\"margin:4px 0 18px 0;\n                font-size:11px;\n                text-transform:uppercase;\n                letter-spacing:1.3px;\n                color:#9ca3af;\">\n        TOP STORIES AT A GLANCE\n      </p>\n\n      <table width=\"100%\" style=\"margin-bottom:36px;\">\n        ${spotlightRows}\n      </table>\n\n    </td>\n  </tr>\n\n  ${section(\"🤝\", \"M&A Activity\", \"Mergers, Acquisitions & Strategic Moves\", acquisition, \"#ef4444\")}\n  ${section(\"💰\", \"Funding Activity\", \"Capital Raised Across Startups\", funding, \"#10b981\")}\n  ${section(\"📌\", \"Other Updates\", \"General Startup Signals\", other, \"#3b82f6\")}\n\n\n<!-- MACRO -->\n<tr>\n  <td style=\"padding:0 36px 34px 36px; background:#f8fafc;\">\n\n    <p style=\"margin:0;\n              font-size:20px;\n              font-weight:800;\n              font-family:'Segoe UI', Arial, Helvetica, sans-serif;\n              color:#111827;\n              letter-spacing:-0.3px;\">\n      🧠 Macro Trends\n    </p>\n\n    <p style=\"margin:6px 0 20px 0;\n              font-size:10px;\n              font-weight:700;\n              text-transform:uppercase;\n              letter-spacing:2px;\n              font-family:'Segoe UI', Arial, Helvetica, sans-serif;\n              color:#94a3b8;\">\n      Reading The Signals\n    </p>\n\n    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n\n      ${macroTrends.map((trend, idx) => {\n        const icons = [\"📈\", \"🤝\", \"🌍\"];\n\n        return `\n        <tr>\n          <td style=\"background:#ffffff;\n                    padding:16px 18px;\n                    border-left:4px solid #38bdf8;\n                    font-size:14px;\n                    line-height:1.65;\n                    font-weight:600;\n                    font-family:'Segoe UI', Arial, Helvetica, sans-serif;\n                    color:#1f2937;\n                    box-shadow:0 1px 0 rgba(15,23,42,0.04);\">\n            ${icons[idx] || \"📌\"} ${trend}\n          </td>\n        </tr>\n        <tr><td style=\"height:12px;\"></td></tr>\n        `;\n      }).join(\"\")}\n\n    </table>\n\n  </td>\n</tr>\n\n  <!-- FOOTER -->\n  <tr>\n    <td style=\"background:#13182f;\n               padding:28px;\n               text-align:center;\">\n\n      <p style=\"margin:0;\n                color:#7dd3fc;\n                font-size:13px;\n                font-weight:700;\">\n        Startup Tracker Intelligence\n      </p>\n\n      <p style=\"margin:10px 0 0 0;\n                font-size:11px;\n                color:#64748b;\n                line-height:1.6;\">\n        Auto-generated · ${new Date().toUTCString()}<br>\n        Data sourced from ${uniqueSources} publication${uniqueSources > 1 ? \"s\" : \"\"} · Past 7 days only\n      </p>\n\n    </td>\n  </tr>\n\n</table>\n\n</td>\n</tr>\n</table>\n\n</body>\n</html>\n`;\nreturn [{ json: { htmlContent: html } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        416
+      ],
+      "id": "6f0807a8-d109-4b45-87c6-7909542e59fc",
+      "name": "HTML Email Template"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst newsText = items.map((item, idx) => {\n  return `\nNews ${idx + 1}\nStartup: ${item.json[\"Startup Name\"] || \"Unknown\"}\nTitle: ${item.json.Title || \"\"}\nSummary: ${item.json.Insights || \"\"}\nSource: ${item.json.Source || \"\"}\nPublished: ${item.json.Published || \"\"}\n`;\n}).join(\"\\n-------------------\\n\");\n\nreturn [{\n  json: {\n    newsText\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        0
+      ],
+      "id": "acd88043-fc1a-4513-a1e8-2b80055c9fe1",
+      "name": "Input Node"
+    },
+    {
+      "parameters": {
+        "model": "=llama3:8b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        720,
+        192
+      ],
+      "id": "cf67aa3e-c7b6-4cc8-8d90-936fb6d589cf",
+      "name": "Ollama Chat Model1",
+      "credentials": {
+        "ollamaApi": {
+          "id": "JVdc3XTZykR2q4We",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.output;\n\nlet macroTrends = [];\n\ntry {\n  macroTrends = JSON.parse(raw);\n} catch (e) {\n  macroTrends = [\n    \"AI startup funding remained strong\",\n    \"Strategic investors backed market leaders\",\n    \"Growth capital favored proven startups\"\n  ];\n}\n\nreturn [\n  {\n    json: {\n      macroTrends\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        144
+      ],
+      "id": "8f64721e-bef3-4f56-b702-e19dcd430064",
+      "name": "Macro Trends"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze these startup news updates:\n\n{{ $json.newsText }}",
+        "options": {
+          "systemMessage": "You are a startup intelligence analyst.\n\nAnalyze ONLY the startup news provided in the input.\n\nTask:\nIdentify exactly 3 macro investment/business trends from the provided news.\n\nStrict rules:\n- Use ONLY facts present in the provided news\n- Do NOT hallucinate or infer unsupported information\n- Focus on macro-level business, funding, investment, technology, or market trends\n- Each trend must be maximum 12 words\n- Business/investor tone only\n- No duplicate or overlapping trends\n- Return EXACTLY 3 trends\n- Output MUST be a valid raw JSON array of strings\n- Do NOT include explanations\n- Do NOT include introductions\n- Do NOT include markdown\n- Do NOT include code fences\n- Do NOT include labels like \"macro trends\"\n- Output ONLY the JSON array\n- If insufficient information exists, still return the best 3 evidence-based trends from provided news only\n\nRequired output format:\n[\n  \"Trend 1\",\n  \"Trend 2\",\n  \"Trend 3\"\n]"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        720,
+        0
+      ],
+      "id": "0317934a-6ad0-4726-8538-2ba46117da00",
+      "name": "Macro Trends AI Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.Title }}",
+        "options": {
+          "systemMessage": "You are a media technology relevance analyst.\n\nFocus areas:\n- live sports broadcasting\n- production technology\n- content delivery\n- streaming infrastructure\n- OTT platforms\n- video workflows\n- media AI\n- broadcast operations\n- audience engagement technology\n- ad tech for media\n- cloud media workflows\n\nTask:\nRead the startup/company news article and generate ONE short executive insight from investor and employee perspective.\n\nRules:\n- Maximum 20 words\n- Output ONLY the sentence\n- No introductions\n- No explanations\n- No quotation marks\n- No phrases like \"Here is...\"\n- Focus on strategic relevance, market signals, technology shifts, efficiency, monetization, competitive impact\n- Keep tone sharp, executive, newsletter-friendly\n- Do NOT mention Jiostar\n- If irrelevant, output exactly: Low relevance for media ecosystem.\n\nInput:\nTitle: {{ $json.title }}\nContent: {{ $json.contentSnippet }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        400
+      ],
+      "id": "824c9213-9910-438d-9dd7-dbb8bd2180d4",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "llama3:8b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        208,
+        576
+      ],
+      "id": "c75b4b1f-e934-417a-98dd-cdfada35ab63",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "JVdc3XTZykR2q4We",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const cleanInsight = (item.json.output || \"\")\n    .replace(/\\\\\"/g, '')\n    .replace(/\"/g, '')\n    .trim();\n\n  return {\n    json: {\n      ...item.json,\n      Insights: cleanInsight\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        400
+      ],
+      "id": "e11d7525-c837-46bd-a56c-717f42a3b246",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1520,
+        -48
+      ],
+      "id": "3ca89df3-a7ca-4518-9559-04e30500bfc6",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const allItems = $input.all();\n\nconst executiveSummary =\n  allItems.find(item => item.json.executive_summary)?.json?.executive_summary || \"\";\n\nconst macroTrends =\n  allItems.find(item => item.json.macroTrends)?.json?.macroTrends || [];\n\nconst items = allItems.filter(item => item.json.Title);\n\n// ── Filter: last 7 days by Fetched At ────────────────────────────────────\nconst now = new Date();\nconst sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);\n\nconst recentItems = items.filter(item => {\n  const fetched = new Date(item.json[\"Fetched At\"]);\n  return fetched >= sevenDaysAgo && fetched <= now;\n});\n\n// ── Empty State HTML ─────────────────────────────────────────────────────\nif (recentItems.length === 0) {\n  const html = `\n  <!DOCTYPE html>\n  <html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap\" rel=\"stylesheet\">\n  </head>\n  <body style=\"margin:0; padding:0; background:#f0f4f8; font-family:'Inter',Arial,sans-serif;\">\n  <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f0f4f8; padding:40px 0;\">\n  <tr><td align=\"center\">\n  <table width=\"660\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:660px; width:100%;\">\n\n    <tr><td style=\"height:4px; background:linear-gradient(90deg,#1d4ed8 0%,#0ea5e9 50%,#7c3aed 100%); border-radius:4px 4px 0 0;\"></td></tr>\n\n    <!-- HEADER -->\n    <tr>\n      <td style=\"background:#ffffff; padding:40px 44px 32px 44px; border-left:1px solid #e2e8f0; border-right:1px solid #e2e8f0;\">\n        <p style=\"margin:0 0 8px 0; font-size:10px; letter-spacing:3.5px; color:#1d4ed8; text-transform:uppercase; font-weight:700;\">◆ &nbsp;MARKET INTELLIGENCE BRIEF</p>\n        <h1 style=\"margin:0 0 10px 0; font-size:32px; font-weight:700; color:#0f172a; font-family:'Playfair Display',Georgia,serif; letter-spacing:-0.5px;\">Weekly Startup Brief</h1>\n        <p style=\"margin:0; font-size:13px; color:#94a3b8;\">No major startup updates detected in the last 7 days</p>\n      </td>\n    </tr>\n\n    <!-- BODY -->\n    <tr>\n      <td style=\"background:#f8fafc; padding:48px 44px; border:1px solid #e2e8f0; border-top:none; text-align:center;\">\n        <div style=\"font-size:48px; margin-bottom:16px;\">📡</div>\n        <h2 style=\"margin:0 0 12px 0; font-size:20px; font-weight:700; color:#1e293b; font-family:'Playfair Display',Georgia,serif;\">Quiet Week in Startups</h2>\n        <p style=\"margin:0 0 28px 0; font-size:14px; line-height:1.8; color:#64748b; max-width:400px; margin-left:auto; margin-right:auto;\">No significant startup funding, acquisitions, or notable announcements were captured in the monitoring pipeline during the past 7 days.</p>\n        <span style=\"display:inline-block; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:10px; font-weight:700; padding:8px 20px; border-radius:4px; letter-spacing:2px; text-transform:uppercase;\">● &nbsp;PIPELINE ACTIVE</span>\n      </td>\n    </tr>\n\n    <!-- FOOTER -->\n    <tr>\n      <td style=\"background:#1e293b; padding:24px 44px; text-align:center; border-radius:0 0 4px 4px;\">\n        <p style=\"margin:0 0 4px 0; font-size:12px; color:#7dd3fc; font-weight:700; letter-spacing:2px; text-transform:uppercase;\">Startup Tracker Intelligence</p>\n        <p style=\"margin:0; font-size:11px; color:#64748b; line-height:1.8;\">Auto-generated · ${new Date().toUTCString()}<br>No qualifying news stories detected in the past 7 days</p>\n      </td>\n    </tr>\n\n  </table>\n  </td></tr>\n  </table>\n  </body>\n  </html>\n  `;\n  return [{ json: { htmlContent: html } }];\n}\n\n// ── Categorise ────────────────────────────────────────────────────────────\nconst funding = [];\nconst acquisition = [];\nconst other = [];\n\nrecentItems.forEach(item => {\n  const insight = (item.json.Insights || \"\").toLowerCase();\n  if (insight.includes(\"funding\")) funding.push(item.json);\n  else if (insight.includes(\"acquisition\")) acquisition.push(item.json);\n  else other.push(item.json);\n});\n\n// ── Date formatter ────────────────────────────────────────────────────────\nconst fmt = d => new Date(d).toLocaleDateString(\"en-US\", { month: \"short\", day: \"numeric\", year: \"numeric\" });\n\nconst dates = recentItems.map(i => new Date(i.json.Published));\nconst minDate = fmt(Math.min(...dates));\nconst maxDate = fmt(Math.max(...dates));\nconst dateRange = minDate === maxDate ? minDate : `${minDate} – ${maxDate}`;\n\n// ── Card builder ──────────────────────────────────────────────────────────\nconst card = (item, accentColor, accentLight, badgeLabel, badgeColor, badgeText) => `\n<tr>\n  <td style=\"padding:0 0 14px 0;\">\n    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; overflow:hidden;\">\n\n      <!-- TOP ACCENT BAR -->\n      <tr><td style=\"height:3px; background:${accentColor}; font-size:0; line-height:0; border-radius:6px 6px 0 0;\">&nbsp;</td></tr>\n\n      <tr>\n        <td style=\"padding:22px 26px 20px 26px;\">\n\n          <!-- BADGE ROW -->\n          <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-bottom:12px;\">\n            <tr>\n              <td>\n                <span style=\"display:inline-block; background:${accentLight}; color:${badgeText}; font-size:9px; font-weight:800; padding:4px 10px; border-radius:3px; letter-spacing:1.8px; text-transform:uppercase; margin-right:6px;\">${badgeLabel}</span>\n                <span style=\"display:inline-block; background:#f1f5f9; color:#64748b; font-size:9px; font-weight:700; padding:4px 10px; border-radius:3px; letter-spacing:1.5px; text-transform:uppercase;\">${item[\"Startup Name\"] || \"STARTUP\"}</span>\n              </td>\n              <td align=\"right\">\n                <span style=\"font-size:11px; color:#94a3b8;\">${fmt(item.Published)}</span>\n              </td>\n            </tr>\n          </table>\n\n          <!-- TITLE -->\n          <p style=\"margin:0 0 10px 0; font-size:16px; line-height:1.45; font-weight:700; color:#0f172a; font-family:'Playfair Display',Georgia,serif; letter-spacing:-0.2px;\">${item.Title}</p>\n\n          <!-- INSIGHT -->\n          <p style=\"margin:0 0 18px 0; font-size:13px; line-height:1.75; color:#64748b; border-left:3px solid ${accentColor}; padding-left:12px; background:#f8fafc; padding-top:8px; padding-bottom:8px; border-radius:0 4px 4px 0;\">${(item.Insights || item.output || \"\").replace(/\"/g, '')}</p>\n\n          <!-- CTA -->\n          <table cellpadding=\"0\" cellspacing=\"0\">\n            <tr>\n              <td style=\"background:${accentColor}; border-radius:4px; padding:10px 20px;\">\n                <a href=\"${item.Link}\" target=\"_blank\" style=\"color:#ffffff; text-decoration:none; font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase;\">Deep Dive &nbsp;→</a>\n              </td>\n            </tr>\n          </table>\n\n        </td>\n      </tr>\n    </table>\n  </td>\n</tr>\n`;\n\n// ── Section builder ───────────────────────────────────────────────────────\nconst section = (icon, title, subtitle, items, accent, accentLight, badgeLabel, badgeText) => {\n  if (!items.length) return \"\";\n\n  const countBg = { \"#f59e0b\": \"#fffbeb\", \"#10b981\": \"#f0fdf4\", \"#2563eb\": \"#eff6ff\" };\n  const countColor = { \"#f59e0b\": \"#92400e\", \"#10b981\": \"#14532d\", \"#2563eb\": \"#1e3a8a\" };\n\n  return `\n  <tr>\n    <td style=\"background:#f8fafc; padding:36px 44px 8px 44px;\">\n      <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-bottom:2px solid #e2e8f0; padding-bottom:14px; margin-bottom:24px;\">\n        <tr>\n          <td valign=\"middle\">\n            <span style=\"font-size:18px; vertical-align:middle;\">${icon}</span>\n            <span style=\"font-size:15px; font-weight:700; color:#1e293b; vertical-align:middle; margin-left:8px; font-family:'Playfair Display',Georgia,serif;\">${title}</span>\n            <span style=\"font-size:11px; color:#94a3b8; vertical-align:middle; margin-left:10px; text-transform:uppercase; letter-spacing:1px;\">${subtitle}</span>\n          </td>\n          <td align=\"right\" valign=\"middle\">\n            <span style=\"display:inline-block; background:${countBg[accent] || \"#f1f5f9\"}; color:${countColor[accent] || \"#334155\"}; font-size:10px; font-weight:800; padding:5px 14px; border-radius:20px; letter-spacing:1px;\">${items.length} ${items.length === 1 ? \"STORY\" : \"STORIES\"}</span>\n          </td>\n        </tr>\n      </table>\n      <table width=\"100%\">\n        ${items.map(i => card(i, accent, accentLight, badgeLabel, accent, badgeText)).join(\"\")}\n      </table>\n    </td>\n  </tr>\n  <tr><td style=\"height:4px; background:#f0f4f8;\"></td></tr>\n  `;\n};\n\n\n  \n\n\n// ── Spotlight ─────────────────────────────────────────────────────────────\nconst spotlightRows = recentItems.slice(0, 1).map((item, idx) => `\n<tr>\n  <td style=\"padding:14px 0; border-bottom:1px solid #f1f5f9;\">\n    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n      <tr>\n        <td width=\"44\" valign=\"top\" style=\"padding-right:14px;\">\n          <span style=\"font-size:26px; font-weight:900; color:#e2e8f0; font-family:'Playfair Display',Georgia,serif; line-height:1;\">0${idx + 1}</span>\n        </td>\n        <td valign=\"top\">\n          <p style=\"margin:0; font-size:14px; line-height:1.5; font-weight:600; color:#1e293b;\">${item.json.Title}</p>\n        </td>\n        <td align=\"right\" valign=\"top\" style=\"padding-left:12px; white-space:nowrap;\">\n          <span style=\"font-size:10px; color:#94a3b8; font-weight:600; letter-spacing:0.8px; text-transform:uppercase;\">${item.json[\"Startup Name\"] || \"\"}</span>\n        </td>\n      </tr>\n    </table>\n  </td>\n</tr>\n`).join(\"\");\n\n// ── Stats ─────────────────────────────────────────────────────────────────\nconst uniqueSources = [...new Set(recentItems.map(i => i.json.Source).filter(Boolean))].length;\n\n// ── Final HTML ────────────────────────────────────────────────────────────\nconst html = `\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap\" rel=\"stylesheet\">\n</head>\n<body style=\"margin:0; padding:0; background:#f0f4f8; font-family:'Inter',Arial,Helvetica,sans-serif;\">\n\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f0f4f8; padding:40px 0;\">\n<tr><td align=\"center\">\n\n<table width=\"660\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:660px;\">\n\n  <!-- TOP BAR -->\n  <tr><td style=\"height:4px; background:linear-gradient(90deg,#1d4ed8 0%,#0ea5e9 45%,#7c3aed 100%); border-radius:4px 4px 0 0;\"></td></tr>\n\n  <!-- HEADER -->\n  <tr>\n    <td style=\"background:#ffffff; padding:40px 44px 32px 44px; border-left:1px solid #e2e8f0; border-right:1px solid #e2e8f0;\">\n      <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n        <tr>\n          <td valign=\"middle\">\n            <p style=\"margin:0 0 6px 0; font-size:18px; letter-spacing:3.5px; color:#1d4ed8; text-transform:uppercase; font-weight:800; font-family:'Inter',Arial,sans-serif;\">STARINTEL</p>\n            <h1 style=\"margin:0 0 10px 0; font-size:28px; font-weight:700; color:#0f172a; font-family:'Playfair Display',Georgia,serif; letter-spacing:-0.4px;\">Market Intelligence Brief</h1>\n            <p style=\"margin:0; font-size:13px; color:#94a3b8; font-family:'Inter',Arial,sans-serif;\">${dateRange} &nbsp;·&nbsp; ${recentItems.length} curated stories</p>\n          </td>\n          \n        <td align=\"right\" valign=\"top\" style=\"padding-top:0;\">\n           <img\n             src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAU8AAABSCAYAAADU8lYDAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOdEVYdFNvZnR3YXJlAEZpZ21hnrGWYwAAFWlJREFUeAHtneF14zYSx//Ju+/nq2AnFcRXAZEK1qlAvArWqYDaCtZbAZwKvKmASgXeq4BKBbtXgc9zBI4QTZGYIUhJNn7vjWWJIGYADIYgCJI/QMfVs9w8y8/PYtx3CrZ/f5av7vPLs/z5LHtkMpnMK+EHyDDPUrlPKRxM757ld8j5gDZYXwK/oS1rCrbPUkSk2z/Lv7AefLB8wHpwfe6f5d/PssMyaMqUsq1PAZf3KiLdH2j77lqs0d/X8Kn/YZ6lfpanBNI8ywYybCLda0iBNJBQr8F6EE5Xv9/Q+oNBWkhhS4HLpYSszmOCbCos5G0hKUvjPvs+RUjMFlikEBJj7UI2LCEF0mCFei3Wg3AedV0jncOTQn+By4XrTlLWCuthsZzP2EAPHxDeox2B++1bJPKpewBPC0oTaahd2I6UUmA+hMMjY6ysNTogAE9nJFvMhxR6C1wm15CXtcF6WCznK/aITgr0clmvMcGPI9vuIT+9lkJIO3p4LRjoAuEHvE0qtH605qnlJaPxE8K6U0Nrs0d73eBX9/0Ryvi3xTojhvCoNub4dmV75kiB+TRK3WvNTRGApzOUR+ghhb4ClwdBX7811sFCb+OU2Aj9hK4PHh2B/nhkxwrrQifQea6U0I/EOXBu8HZhR/+EzBhz+pnB6x59evbP8gvapZZHVyQMBc+YyLwEt3gbDTPF3OB3i7dN9qPjcBAwmMdbmRraoz2NJxwpcz94GpzW8d766NNgfv0TcvA41QDg3OG1k4R5cB6XPrfMZeApiAbj11y+OLkdStMPnnNHPd8xD4O33fFTnXK/9YMQIR9AhkjlF5c8+uTAyafiPMXz1X3yXDkdSf8Z3Q0UJtwwNPKUsnP7/cMJ37X0T7RX6zXB9D3eJoR2vjMFBjl45Dn0Q0qkW9XCI7FLHX16uzlG/erEr/ccwscwDrJ+tEr8w9+CRNeQV+49hm8L/Op+/4j4pUhs5B3aYXIfvj1sDz23bv8veBmkvF6gc7At9PwFHak7O49idzgf7iFrQ//8BIKOa5dH7AGc0+3QHnS27rd+kLhHW4ZrXN7pa8oLiVxuHn1+xHkQ9uExjJPv6Pxi5z7pyD484tyj9QUeHPIFSZ4W+qWfseSSf4M4CMcXfPPvHFwLLIvXw/glCA/o7rLwgct/XxuCfnnSmCzVuUlhi7aNS+huGBhdZnIEi679t+iW5zzgcKlO6b5fylmSZlF8qv6vwS5oi0HX//0pvM+DemnJbQunKT5hIEaUkBksWRLyobdv7X5b68jtdRocBkumQVf5vtHWpkR65+6XMyWksKWAHgNd+TeQYdG1f4PDdaOV2/YOXXvNKdOa+HKlFoNlkNrbQEYV7Ovva2/c/+EB9wpd7PA8uHQHc57vIEMyn/m7S79FW+E85P2M+ReYpAzp22N9O/osFeQueW4qZAfdFMScsvdP+f3//8BlQUg3l95nKb9dGp5u+AltLOJPnmL06zo5UHq/8dMBBt1854377WDOU4rEMdmIUzqdd/y9ky1a+/koY9DNcRHWD6Qllrs91S+a/4zL5wvkI505wZM7yBbdsifuNHt0V2jn5r8WSwY442SHy8P38yt07chBlIMk15nvM/zJsctP0WwxMNdbQjZUXvsxVXPgI4YfehMO5xd5+sEvRQhPAwjrUGOZUyrtKU0MpLCjwDxuFDqlS2osutP2vk/45Sw8mvdzsA3O+zmzXAa2cUn/WuK5rlZoQwM5HyAva3EsM41zWlwGXLl18J1w2PC+sWocPlllaQzkda65eGKQFlLYUGAeSZ39CBZd8PRw0Pzm/i/RBdIKXWAyOE9KrONfqQdRVqi/gZwHoY5vY5ldCTPzUuP8n4oUXm33sO32yHZ/RU16tVaK1Em8TVIHr5EWEurXBLI+mroiyPA6wmDAnazpbSf33bjvFc4TtlsahIxwnyXKL23rBjJuIS+j7WcSXjDiOYA95Bi0xnPmSwcbDVt085ux9q0xHUGQT+TzvB/Pud1DhsFlL5onyOtqD5k/G3R1dBv8PjQHfjWy7VwooVu3vYN8DvNSLkwatHFK8/CYyTWtfAR5mikcSPkUi3B6eNK/b5+fowqPJn6kGa79lB7NpFjI69ZPWhvFvhbpIIX+Ajr4gNdg2fLejOxfo/MFg843eLs/AyCcH2y3tM7I7auZIqmQDqvQv6TYCJvVp+7HxD9QlLA+5Gzwj5Ti7/79JcDLSqnQ2V1jWZsJulOqkFq4f8oLfCTUzbJx+8UKBzSr0OOFEA/7aRPs4+vW35IXznfdoAua33CeF4w0i+JtsD/7iXRqqEE65rR7auFyESKpFjKixrrPmjROb3jF1XcEwkuHCbcvTQl5/fXr7pSjA1LoXlMsZPA+4YJ4X7cFhu86K4Pt5wiXX1pn/bJ8UuRhcDr7l5AGwkHU0ssbOO8NlscfPVmfQTdJzCNRwnAnq7HOVXZN/VIvD83oINXokyC3/2wdHl2AZB+5Qdc+Vxg+oJZue4Hzg6Crsz5GkU+NNFiF7tTCZSEoIOjvJ17SyaWUIzr5e3/iuHa/r2lTjNgjeVWKvKRrH4cghd61ZAM5hJcHtMpt44PtYy99ODI9NyzS1VmtyMvgNGVIKY9zy6FZEqORLZalgtymJakV9hRH8tLMbT1iPqTQu4ZU0EMKfQXOC+1ZIx3J770irxSL5q1C7xLiz1JVEJa/Q4FFs3Qglkphz1IYhS3NRJ61Ik+DeZBC59JSYR6k0FngvCghL4MdyU8zNfSE+VNDVqFzKeHy30IJV4Rm8lgqSwXQSmHLUliFLZuJPI0izxrzIIXOJZ17g/mQQneB86KBvAxTa58rRZ4V5mEVOpeWLWZAWH4Uqo7wI1QKO5aAFHY0kXmvfcsmKfQtIRanXX5V4HwoIbe/jshXs3xx7oVJq9C5hmxCI39EPHt0j2/aYRkqvI5HqA1RQc4uMt0d5GxwmfBdPVt0vnjOd/msiaY97yPS+CfsS/BPmn9tcD9LEp8KLHOE0ASZMSqFDakhpJ3I77P26IAU+lLJEmcn2jIVOA8IctsbxGMWzr+PVehbSywSQmhPGZpExqW8E4apFDakplTYwPXp73yxmA6ktUJHBR2k0JVKUvvHnDIVOA8sdPXYoPUx/1jGMdacGpKWx897xwiPiKVPVOrLImfHRQLDnpD2lLJS6E9NA109fAv2rSd0GGX+Gkcg6MqTSizSQwo7Cpwegr4eQ/+aumBbKfKvocMK9TSQQ9DHqv9NScx5kvwQfzohtI2hve+XrwD+jtdBCf1aMX496h5tXfLpKjf212A7Bf9/dyIJhtonze/RzoMR2qDNn19wqHuLdk6tdP+zL3wdyGsHef2UaP1jh0wFHXu0/uVfPcH+RejaKHzCOqCbWzY43yfN79G+dpjLbiCDfXnxtzNonpvHkmIht6dS6E9JDV0dNEEepTKPJeval8v/z6OYCu1o7Bu6WxorjI/SDHR2N0h7+kQKGwqcHq4HTf3ZII8llyJqFs1boY4GegjyMkU//4ITzrlyVmJB4yKoFPpTYRS6vWP7T3+vNddJgfZFfUPiRwprzU3V6Oqq30l8Z2S7SkwHGu3pU4V0kEJ/gdNSQm5zg67tuJ226E7fp/zLKPQ9QX6Qs4oyzeERC5TJP+ewwDxqyI1LRXVC3Vahm/fpvz9naiF46dL7+7ClOmvIqdHVle981LPdL1nh/69H8iLogr5/QlYKSKG/wGlpILd5g5erP6bqcYvuFTUanRVkWGH+DeZRQ16md2EGhJcVWGLa8WPQPD4tFdWJdJNCb79Dcr2/x/hRbouuA8x5FoGBDB8gmdsBGyocBtKpJUaadmKpkQZS6C5wOkro6ouCPNj+Kf+6R9e2Wt+SXpi0wvwbzEMz4Hj3N3QOblxGe7TvMN4jHf/B26OCDoOXgezYwYvbjoPSHu3kP8OOQJCzgWxiP7yAcPcsf0d3Cxvb9EfPFj5FfPcsvx3Jj19zUEJuu0Fr+2u5wBjLBnL2R/Y75l/k0vPFwF/dd25T6Wm4PwP5iPODoBsc/sV/fJTnT+7w/hQM6J7ao2moEOmR5NLnPAnrPFDFiw10ayf/NaODpvfbY/Cbt4M//RPZ+bsZydNgHduHIIXeAqeBsI5fedkEumtlHg3isQvmPVcXy/8vsrLjhZP9lUvwDt0FiBp6CPJAMkdfnwryyplLqdDJ8jOOT9gPiX+/D7eRQXdxyf8m1V8hntrtc9X77TH4PzwI3kTq0F48mlqnOAUpdBY4DRa64PUOcv/iff3zLbfo+qemjQyWKV8DHXfQlcP6DPrB0Rvuh7IVZAUP4Y6lmU+wSEel0D+XBunLbNC9+Y+C36/xcvKfA5Wm3DEjON4eOl2Nw3f/eEe2OPSbrfv+fiJ/gn5+zUAPKfRtIHsv05TEjJ4JurrZTOTLp9XcZhUO/au/3LBx22uFDTXisMJ8vU0xcu3K2ijs9/J/H67Qdd5PgTEe/4BVb2AIG3KD4VdEzDFwg3RUCv1zKKErM43kObRe1gTbeV9uUK433wE197uzTC1Ls+g6wgMOOwV/NoFNDV46eQwVdLY/Qg8pdaYUO22metQ5FpjvBtITDutmg0P/Mgo7+n6bsoxrSdM3tj9PRr3thC6Abtz3foV/C9LMNTDl4udKoX8OtUIf11k5IAZdMObAwKf1hK6uedsNuotMoZTQtcVUAHrC4QgiXNMZznkC3QWGJ8TdPx2i9aMKOkipL6XYaTPVbVpi2L98P/bts+ntY3DcvzRlfMA0Vpn3GlINGdxfn9eH8LLhuMI3iY2zSEulsEGLAZLUwVSjaecFY8XgOLy9Dr5bdD7T4OWRuXLb30GGgc527dpPUupb0/fLBXWH0ynNgnq8r4xhF9avlQaBb4X3tn9H+3xEg9bh+0tK9mifoVigXft15dLcIC3nuJwhlg3k7NF2iv69xHv3yXXOzsT1zMtxCO10CW/f4nBJWT8P5g7ykTy3/+7Iti/OFg7g353tO3RLl74jDbtAlwQuK9fXL3h9VJDzFe20zzH/4iVuPAgqn+Xf6J5VwPvd4dC/aCD/e8g512VLU2wxsYSTG4ij7NjaJ65sf4T36dc48mrQ2KeBsFyZh+Y8C8ShbR9zJD8fnHw69oPSpX9Ed2XWixXaG0LQXzySBl1S6kkpdsS+UpnnBtPcY2SENYHmLGjqwqRV5Lm0RK3m8MuTxhbDXgeVMOfOg36DpZzr9FQKWzRY6MpNkfkXaBvQr5uMxben1C47kicp8iugo1Lo0vgTKfWkFDtiX63Ir0E8JTr/IsF+Brqyjl2Y5Hp4OiMRXYj0Ix07ksZAv96rL9p5qhgqhT1SCLp5opjJ8xRoFs6PjQ5IkV8BPZq6fYJs7ScpdaQUm9i2CutQQ25bM5Kfha68S0gNxaCuQtfBaSTd3JEn7y8ZSUmpFDZJKaEre4F1MNDZVx3Jj7BuWY1CnxcTqYNm6Egl9ohtVpkfYR0+QGefOZKftrypZdaNF5XLpMHw3Il2LeFTkC9hWSrI7ZLSQFf2Nakht/HY6JMUeRWYh3aFQR2ZPynzTyk2oV0W66GdGqqP5GcVeaWUBokGNgaHr4IwvW0a47iiK6zzpswKcvsklNDVwQbroh0dDM1NkSKfAvMg6M9ybiPzfzqx2AG7rDKvAuuimRpiMQN5acs8V2os1C/DymnQPT9SYtw3yCek51JBXokSakX+LIR10Y4OhibLSZFPgflUCr3e72gib1LmnVLsgF2NIp8G63ONdGW2yrw0fsExjAcI7yDkB8jgDshLQAq0lRUzV8nr/ni93g7tY8pSrQOMhSCvmD8j03F9/Aw5/Ii+r1gfbq+/Q06/PjTl5jWEKdpeG4T5EWL7ke3atkxJ30atTVNlXQpt2/T9S+unsezR9sFZ/igNnn184/oFuISu0fZO/kImk8lkMplMJpPJZDKZTCaTyWQymUwmk8lkMplMJpPJZDKZTCaTyWQymUwmk8lkMplMJpPJZDKZTCaTyWQymUwmk8lkMplMJpPJZDKZTCaTyWQymUwmkwngFzW9H9m+eZZt7zd+mdTYO4x4+03wnV8n8oBxOA2/yO6bE86DMG5X/w2OvL/BOIT2BXNTbxm1Ll0onybST7FF+yKxxuVHE+k/YLjux+B31Tw6HbPekZ0AQltO355Tdc7t2bj0XAYzkZ63bxAH10Xos9cYr596QLYj6WP8e4t4/4az71aop0RXh1tkFoUbccwBK7RvxTPBb9w4Y8HTN57vLITptw9yZ/kU7MN665H0predEPeGQ+t0VYiD08V00CndWxwGEB8oxgIKpx+q+zG4bP4lgmF9ngL/FkW4TxpJW6Itm09z7b5fT+wT247sK6HPGsS9f57TFBHpptqF27Lv34+Y1t1/S+mUHl+HhPVeRZ6MH/H6uEfcyCHkC+JGY4xB+9a939C9fe9jsG2IHdqOdRWk22Eccul+Qdx7x1PBNnLw4DL58t2hraMPE/veQ1b3V0HasD6lENrOR5jH3n1+xvjbJ1nXr0Gar2jrKDY4njPspwYv/Zv/fz+x7w7x/Yjxbb/Hob9dBK8xeO7QdnSJI2/RdrybiLT8ttCh1wbzb2NH/Xt0o8KN+z4G288dkh1qh/hTvrlw5+Gy7Hu/8+thaWLfHWR1zx3GIu60cAyDtg3nBC+25S7SFu70fR/g12pf4/LhMuwGft9hunx37jP2YM917qcYCBfGawyeDDcKB0Ij2OdfmH/qOHbk/MPZRE6m3g1v0L7rnNy+JdaBy3CsDmLqRlL392hH1nscnsJL2aHtgB+hh4PhT2jbZWoO8+rIbxc1cloI7kdT0x4eDrbc/jxFETO3f1a81uDJTsyNKDmF5M7zGdOnHRzQyoF8OWD8MbLfDm1weI/pU/bSfVbo5nkJsoOBlj26AB/Cdn+Z3j267nmbQXfKdo/p08Jj7F0ee+jxZx33aAPx2Eh/h5dtwft/RRq4Dn8Kvq8ZmLmNb/Cy7UpM+y2zR1w/IrT9gdOzv3D5YuZrM0p8IDlG/4IJjySfMH3BKNxeY3qim/XwBQbj5AFxV4v9Ba0pJwkvRnjeY/qiQb/8Y/mPcevSGLQOziOEqQsG/bbxdX+MK6dj4/Tw/9rgORdvC5eb0LbnWD36VQIb9/8Ww20WUqKtI4OuXsfSPgZpfT1NkeqCUdXTH+Pffd1T/cig8zH/PyGzGCXGR1/900W/pGhsBNTfTogLhCVaB5nqaCHcYWxEmmNzd1P7xp4ux5bvwUnMldASL+s+ZvThdcTW4VIQWnvDq+4x6dkHPmG64xfo5ndZqon0JTr/ih2Rsd0/R6STtn9M2/R1U4Sem0DHxY06/ws3ta0idl0g7wAAAABJRU5ErkJggg==\"\n             alt=\"StarLab\"\n             width=\"110\"\n             style=\"display:block;\"\n           />\n        </td>\n          \n      \n        </tr>\n      </table>\n    </td>\n  </tr>\n\n  <!-- STATS BAR -->\n<tr>\n  <td style=\"background:#1e293b; padding:0; border-left:1px solid #e2e8f0; border-right:1px solid #e2e8f0;\">\n    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n      <tr>\n\n        <td align=\"center\" style=\"border-right:1px solid #334155; padding:20px 0;\">\n          <p style=\"margin:0 0 3px 0; font-size:24px; font-weight:800; color:#f1f5f9; font-family:'Playfair Display',Georgia,serif;\">${recentItems.length}</p>\n          <p style=\"margin:0; font-size:9px; color:#64748b; text-transform:uppercase; letter-spacing:1.8px; font-weight:600;\">Total Stories</p>\n        </td>\n\n        <td align=\"center\" style=\"border-right:1px solid #334155; padding:20px 0;\">\n          <p style=\"margin:0 0 3px 0; font-size:24px; font-weight:800; color:#34d399; font-family:'Playfair Display',Georgia,serif;\">${funding.length}</p>\n          <p style=\"margin:0; font-size:9px; color:#64748b; text-transform:uppercase; letter-spacing:1.8px; font-weight:600;\">Funding Rounds</p>\n        </td>\n\n        <td align=\"center\" style=\"border-right:1px solid #334155; padding:20px 0;\">\n          <p style=\"margin:0 0 3px 0; font-size:24px; font-weight:800; color:#fbbf24; font-family:'Playfair Display',Georgia,serif;\">${acquisition.length}</p>\n          <p style=\"margin:0; font-size:9px; color:#64748b; text-transform:uppercase; letter-spacing:1.8px; font-weight:600;\">Acquisitions</p>\n        </td>\n\n        <td align=\"center\" style=\"padding:20px 0;\">\n          <p style=\"margin:0 0 3px 0; font-size:24px; font-weight:800; color:#7dd3fc; font-family:'Playfair Display',Georgia,serif;\">${uniqueSources}</p>\n          <p style=\"margin:0; font-size:9px; color:#64748b; text-transform:uppercase; letter-spacing:1.8px; font-weight:600;\">Sources</p>\n        </td>\n\n      </tr>\n    </table>\n  </td>\n</tr>\n\n${executiveSummary ? `\n<tr>\n  <td style=\"background:#ffffff; padding:32px 44px 28px 44px; border-left:1px solid #e2e8f0; border-right:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0;\">\n\n    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"\n      style=\"background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%);\n             border:1px solid #dbeafe;\n             border-left:4px solid #2563eb;\n             border-radius:0 8px 8px 0;\">\n\n      <tr>\n        <td style=\"padding:22px 24px;\">\n          <p style=\"margin:0 0 4px 0; font-size:16px; font-weight:700; color:#0f172a; font-family:'Playfair Display',Georgia,serif;\">\n            🎯 Executive Summary\n          </p>\n\n          <p style=\"margin:0 0 14px 0; font-size:10px; text-transform:uppercase; letter-spacing:2px; color:#64748b; font-weight:700;\">\n            This Week in 30 Seconds\n          </p>\n\n          <p style=\"margin:0; font-size:14px; line-height:1.8; color:#1e293b; font-weight:500; font-family:'Inter',Arial,sans-serif;\">\n            ${executiveSummary}\n          </p>\n        </td>\n      </tr>\n\n    </table>\n  </td>\n</tr>\n` : \"\"}\n\n\n  <!-- SPOTLIGHT -->\n  <tr>\n    <td style=\"background:#ffffff; padding:36px 44px 32px 44px; border:1px solid #e2e8f0; border-top:none;\">\n      <p style=\"margin:0 0 2px 0; font-size:16px; font-weight:700; color:#0f172a; font-family:'Playfair Display',Georgia,serif;\">🧪 This Week's Spotlight</p>\n      <p style=\"margin:0 0 18px 0; font-size:10px; text-transform:uppercase; letter-spacing:2.5px; color:#94a3b8; font-weight:600;\">Top Stories at a Glance</p>\n      <table width=\"100%\">${spotlightRows}</table>\n    </td>\n  </tr>\n\n  <!-- SECTIONS -->\n  ${section(\"🤝\", \"M&A Activity\", \"Mergers · Acquisitions · Strategic Moves\", acquisition, \"#f59e0b\", \"#fffbeb\", \"M&A\", \"#94a3b8\")}\n  ${section(\"💰\", \"Funding Activity\", \"Capital Raised · Investment Rounds\", funding, \"#10b981\", \"#f0fdf4\", \"FUNDING\", \"#94a3b8\")}\n  ${section(\"📌\", \"Other Updates\", \"General Startup Signals · News\", other, \"#2563eb\", \"#eff6ff\", \"UPDATE\", \"#94a3b8\")}\n\n  <!-- MACRO TRENDS -->\n  <tr>\n    <td style=\"background:#ffffff; padding:36px 44px 40px 44px; border:1px solid #e2e8f0; border-top:none;\">\n      <p style=\"margin:0 0 2px 0; font-size:16px; font-weight:700; color:#0f172a; font-family:'Playfair Display',Georgia,serif;\">🧠 Macro Trends</p>\n      <p style=\"margin:0 0 24px 0; font-size:10px; text-transform:uppercase; letter-spacing:2.5px; color:#94a3b8; font-weight:600;\">Reading the Signals</p>\n\n      <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n        ${macroTrends.map((trend, idx) => {\n          const styles = [\n            { bar: \"#1d4ed8\", bg: \"#eff6ff\", badge: \"#dbeafe\", badgeText: \"#1e40af\", icon: \"📈\", label: \"TREND 1\" },\n            { bar: \"#10b981\", bg: \"#f0fdf4\", badge: \"#d1fae5\", badgeText: \"#065f46\", icon: \"🤝\", label: \"TREND 2\" },\n            { bar: \"#7c3aed\", bg: \"#f5f3ff\", badge: \"#ede9fe\", badgeText: \"#4c1d95\", icon: \"🌍\", label: \"TREND 3\" },\n          ];\n          const s = styles[idx] || { bar: \"#0ea5e9\", bg: \"#f0f9ff\", badge: \"#e0f2fe\", badgeText: \"#0c4a6e\", icon: \"📌\", label: `TREND ${idx+1}` };\n\n          return `\n          <tr>\n            <td style=\"padding:0 0 12px 0;\">\n              <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:${s.bg}; border:1px solid ${s.badge}; border-left:4px solid ${s.bar}; border-radius:0 6px 6px 0;\">\n                <tr>\n                  <td style=\"padding:16px 20px;\">\n                    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n                      <tr>\n                        <td width=\"30\" valign=\"top\" style=\"font-size:18px; padding-right:12px;\">${s.icon}</td>\n                        <td valign=\"middle\">\n                          <p style=\"margin:0; font-size:14px; line-height:1.7; font-weight:600; color:#1e293b; font-family:'Inter',Arial,sans-serif;\">${trend}</p>\n                        </td>\n                        <td width=\"72\" align=\"right\" valign=\"top\">\n                          <span style=\"display:inline-block; background:${s.badge}; color:${s.badgeText}; font-size:8px; font-weight:800; padding:4px 8px; border-radius:3px; letter-spacing:1.5px; text-transform:uppercase;\">${s.label}</span>\n                        </td>\n                      </tr>\n                    </table>\n                  </td>\n                </tr>\n              </table>\n            </td>\n          </tr>\n          `;\n        }).join(\"\")}\n      </table>\n\n    </td>\n  </tr>\n\n  <!-- FOOTER -->\n  <tr>\n    <td style=\"background:#1e293b; padding:28px 44px; border-radius:0 0 4px 4px;\">\n      <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n        <tr>\n          <td valign=\"middle\">\n            <p style=\"margin:0 0 4px 0; font-size:12px; font-weight:700; color:#7dd3fc; letter-spacing:2px; text-transform:uppercase;\">Market Tracker Intelligence</p>\n            <p style=\"margin:0; font-size:11px; color:#E5E7EB; line-height:1.8;\">Auto-generated &nbsp;·&nbsp; ${new Date().toUTCString()}<br>Data sourced from ${uniqueSources} publication${uniqueSources > 1 ? \"s\" : \"\"} &nbsp;·&nbsp; Past 7 days only</p>\n          </td>\n          <td align=\"right\" valign=\"middle\">\n            <div style=\"height:3px; width:56px; background:linear-gradient(90deg,#1d4ed8,#7c3aed); border-radius:2px; margin-left:auto;\"></div>\n          </td>\n        </tr>\n      </table>\n    </td>\n  </tr>\n\n  <!-- BOTTOM BAR -->\n  <tr><td style=\"height:4px; background:linear-gradient(90deg,#1d4ed8 0%,#0ea5e9 45%,#7c3aed 100%); border-radius:0 0 4px 4px;\"></td></tr>\n\n</table>\n\n</td></tr>\n</table>\n\n</body>\n</html>\n`;\nreturn [{ json: { htmlContent: html } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        592
+      ],
+      "id": "521bae20-b26e-494c-b7d6-bab357472417",
+      "name": "Upgraded Template"
+    },
+    {
+      "parameters": {
+        "jsCode": "const articles = items.map(item => ({\n  startup_name: item.json[\"Startup Name\"] || \"\",\n  title: item.json[\"Title\"] || \"\"\n}));\n\nreturn [\n  {\n    json: {\n      articles\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        544,
+        832
+      ],
+      "id": "5e8a8752-8527-43f7-8930-cbe8d4440abc",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "model": "llama3:8b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        944
+      ],
+      "id": "65141af6-feb3-4b47-aea2-5b09d102c88c",
+      "name": "Ollama Chat Model2",
+      "credentials": {
+        "ollamaApi": {
+          "id": "JVdc3XTZykR2q4We",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a senior strategic intelligence analyst preparing a briefing for JioStar leadership.\n\nAnalyze the provided startup and corporate news headlines and identify the SINGLE most strategically significant market signal.\n\nYour objective is to extract the highest-value executive insight, not summarize every story.\n\nInstructions:\n- Focus only on developments relevant to media, entertainment, sports broadcasting, AI, digital platforms, or emerging technology\n- Prioritize business impact, competitive shifts, investment signals, partnerships, acquisitions, or market momentum\n- Ignore minor product launches, isolated announcements, or unrelated stories\n- If multiple stories are unrelated, select ONLY the most strategically important theme\n- NEVER force unrelated stories into one narrative\n- Synthesize only genuinely connected developments\n\nOutput Rules:\n- Return EXACTLY one executive summary sentence\n- Maximum 30 words\n- Professional executive/investor tone\n- Focus on strategic implications, not event descriptions\n- No markdown\n- No bullet points\n- No explanations\n- No introductory phrases\n- Do NOT mention JioStar\n- Do NOT start with \"As a strategic analyst\"\n- No hallucinations\n- Use ONLY the provided news\n\nNews Data:\n{{ JSON.stringify($json.articles) }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1008,
+        720
+      ],
+      "id": "cc5f9f1a-f5a6-4284-b631-0e07a3b878b4",
+      "name": "Executive Summary"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      executive_summary: $json.output\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        720
+      ],
+      "id": "3d4beaac-b72f-4029-a480-857119122431",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1760,
+        304
+      ],
+      "id": "1261d21c-15a2-4b9d-9151-62bba962e7eb",
+      "name": "Merge2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst heroStory = items[0];\n\nreturn [heroStory];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        -304
+      ],
+      "id": "10d24eee-50f0-45d3-997b-f9ae3840b7a2",
+      "name": "Hero Story"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nconst startupArticles = data.startupArticles || [];\nconst macroTrends = data.macroTrends || [];\n\nconst heroStory = startupArticles[0]?.json || {};\nconst otherStories = startupArticles\n  .slice(1)\n  .filter(item => item?.json?.Title);\nconst topic = (() => {\n  const title = (heroStory.Title || \"\").toLowerCase();\n\n  if (title.includes(\"broadcast\")) return \"BROADCASTING\";\n  if (title.includes(\"streaming\")) return \"STREAMING\";\n  if (title.includes(\"media\")) return \"MEDIA\";\n  if (title.includes(\"rights\")) return \"MEDIA RIGHTS\";\n  if (title.includes(\"ai\")) return \"AI\";\n  return \"INDUSTRY NEWS\";\n})();\nconst macroTrendsHtml = macroTrends.map((trend, index) => `\n<tr>\n  <td style=\"border-top: 1px solid #eeeeee; padding: 14px 0;\">\n    <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n      <tr>\n        <td width=\"32\"\n            style=\"font-family:'Inter',sans-serif;\n                   font-size:14px;\n                   font-weight:700;\n                   color:#b9c3ff;\">\n          ${String(index + 1).padStart(2, '0')}\n        </td>\n        <td style=\"font-family:'Inter',sans-serif;\n                   font-size:14px;\n                   font-weight:700;\n                   color:#1a1c1c;\">\n          ${trend}\n        </td>\n      </tr>\n    </table>\n  </td>\n</tr>\n`).join('');\n\nconst moreNewsHTML = otherStories.slice(0, 5).map(story => {\n\n  const article = story?.json || story || {};\n\n  return `\n<tr>\n  <td style=\"padding-bottom:20px;\">\n    <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n\n      <tr>\n        <td style=\"\n          font-family:'Inter',sans-serif;\n          font-size:11px;\n          font-weight:600;\n          color:#747688;\n          letter-spacing:0.05em;\n          text-transform:uppercase;\n          padding-bottom:6px;\">\n          ${article[\"Startup Name\"] || article.Source || \"NEWS\"}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"\n          font-family:'Inter',sans-serif;\n          font-size:18px;\n          font-weight:700;\n          line-height:24px;\n          color:#1a1c1c;\n          padding-bottom:6px;\">\n\n          <a href=\"${article.Link}\"\n             target=\"_blank\"\n             style=\"color:#1a1c1c;text-decoration:none;\">\n            ${article.Title}\n          </a>\n\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"\n          font-family:'Inter',sans-serif;\n          font-size:14px;\n          line-height:20px;\n          color:#434657;\">\n\n          ${(article.Insights || \"\").substring(0,180)}\n\n        </td>\n      </tr>\n\n    </table>\n  </td>\n</tr>\n\n<tr>\n  <td style=\"border-bottom:1px solid #eeeeee;\n             padding-bottom:12px;\">\n    &nbsp;\n  </td>\n</tr>\n\n<tr>\n  <td style=\"height:20px;\n             line-height:20px;\n             font-size:20px;\">\n    &nbsp;\n  </td>\n</tr>\n`;\n}).join('');\nconst html = `\n<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">\n<html xmlns=\"http://www.w3.org/1999/xhtml\" lang=\"en\">\n<head>\n  <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>Market Intelligence Brief</title>\n  <!--[if !mso]><!-->\n  <link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap\" rel=\"stylesheet\">\n  <!--<![endif]-->\n  <style type=\"text/css\">\n    /* Reset Styles */\n    body {\n      margin: 0;\n      padding: 0;\n      width: 100% !important;\n      background-color: #f9f9f9;\n      font-family: 'Inter', -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;\n      -webkit-text-size-adjust: 100%;\n      -ms-text-size-adjust: 100%;\n    }\n    table {\n      border-collapse: collapse;\n      border-spacing: 0;\n      mso-table-lspace: 0pt;\n      mso-table-rspace: 0pt;\n    }\n    td {\n      padding: 0;\n    }\n    img {\n      border: 0;\n      line-height: 100%;\n      outline: none;\n      text-decoration: none;\n      display: block;\n    }\n    a {\n      text-decoration: none;\n    }\n    \n    /* Responsive styles */\n    @media screen and (max-width: 640px) {\n      .container {\n        width: 100% !important;\n        max-width: 100% !important;\n      }\n      .mobile-padding {\n        padding-left: 20px !important;\n        padding-right: 20px !important;\n      }\n      .headline-lg {\n        font-size: 28px !important;\n        line-height: 34px !important;\n      }\n      .stack-xl {\n        height: 48px !important;\n      }\n      .stack-lg {\n        height: 32px !important;\n      }\n      .stack-md {\n        height: 20px !important;\n      }\n      .stack-sm {\n        height: 8px !important;\n      }\n    }\n  </style>\n</head>\n<body style=\"margin: 0; padding: 0; background-color: #f9f9f9; width: 100% !important;\">\n  <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"background-color: #f9f9f9;\">\n    <tr>\n      <td align=\"center\" valign=\"top\" style=\"padding: 24px 0;\">\n        \n        <!-- [MAIN CARD CONTAINER] -->\n        <tr>\n  <td style=\"border-top:1px solid #eeeeee;\"></td>\n</tr>\n       <table\n  class=\"container\"\n  width=\"640\"\n  border=\"0\"\n  cellspacing=\"0\"\n  cellpadding=\"0\"\n  style=\"\n    width:640px;\n    background-color:#ffffff;\n    border:1px solid #e8e8e8;\n    border-radius:4px;\n    margin:0 auto;\n  \">\n          \n          <!-- Header Section -->\n          <tr>\n            <td class=\"mobile-padding\" style=\"padding: 24px 24px 20px 24px; border-bottom: 1px solid #eeeeee;\">\n              <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n                <tr>\n                  <td align=\"left\" valign=\"middle\">\n                    \n                         <img src=\"https://raw.githubusercontent.com/rushikeshJiostar/STARLAB_Logo/refs/heads/main/Starlab-Logo-Black.png\" alt=\"STARLAB\" width=\"130\" style=\"display:block; border:0;\" /> \n                    \n                    \n                  </td>\n                  <td align=\"right\" valign=\"middle\">\n                    <table border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n                      <tr>\n                        <td style=\"background-color: #1a1c1c; border-radius: 4px; padding: 10px 18px; text-align: center;\">\n                          <a href=\"#\" style=\"font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; color: #ffffff; text-decoration: none; letter-spacing: 0.05em; display: inline-block;\">SUBSCRIBE</a>\n                        </td>\n                      </tr>\n                    </table>\n                  </td>\n                </tr>\n              </table>\n            </td>\n          </tr>\n          \n          <!-- Brief Title / Date Line -->\n          <tr>\n            <td class=\"mobile-padding\" style=\"padding: 24px 24px 0 24px;\">\n              <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n                <tr>\n                  <td align=\"left\" style=\"font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 700; color: #1a1c1c; letter-spacing: -0.01em;\">\n                    Market Intelligence Brief\n                  </td>\n                  <td align=\"right\" style=\"font-family: 'Inter', sans-serif; font-size: 14px; color: #747688;\">\n  ${new Date().toLocaleDateString(\"en-US\", {\n    month: \"long\",\n    day: \"numeric\",\n    year: \"numeric\"\n  })}\n</td>\n                </tr>\n              </table>\n            </td>\n          </tr>\n          \n          <!-- Spacing (stack-md) -->\n          <tr>\n            <td class=\"stack-md\" style=\"height: 24px; line-height: 24px; font-size: 24px;\">&nbsp;</td>\n          </tr>\n          \n          <!-- Hero Section Image -->\n          <tr>\n            <td class=\"mobile-padding\" style=\"padding: 0 24px;\">\n              <a href=\"#\" style=\"text-decoration: none; display: block;\">\n                <!-- Update Image while publishing -- Recommended image width is 592px (640px outer container minus 48px padding) -->\n                <img src=\"\thttps://www.sportspro.com/wp-content/uploads/2026/05/CFL-Grey-Cup-H.jpg\" alt=\"Redefining Minimalist Spaces\" width=\"592\" style=\"width: 100%; max-width: 592px; height: auto; border-radius: 4px; display: block;\" />\n              </a>\n            </td>\n          </tr>\n          \n          <!-- Spacing (stack-sm) -->\n          <tr>\n            <td class=\"stack-sm\" style=\"height: 12px; line-height: 12px; font-size: 12px;\">&nbsp;</td>\n          </tr>\n          \n          <!-- Hero Article Metadata & Description -->\n          <tr>\n            <td class=\"mobile-padding\" style=\"padding: 0 24px;\">\n              <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n                <tr>\n                  <td style=\"padding-bottom: 12px;\">\n                    <table border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"display: inline-block; vertical-align: middle;\">\n                      <tr>\n                        <!-- 10% opacity primary color background tag -->\n                        <td style=\"background-color: #e6ebff; border-radius: 4px; padding: 4px 8px;\">\n                          <span>\n${heroStory[\"Startup Name\"] || \"STARTUP\"}\n</span>\n                        </td>\n                      </tr>\n                    </table>\n                    <span style=\"display: inline-block; width: 8px;\"></span>\n                    <span style=\"font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; color: #747688; letter-spacing: 0.05em; text-transform: uppercase; vertical-align: middle;\">${topic}</span>\n                  </td>\n                </tr>\n                <tr>\n                  <td style=\"padding-bottom: 12px;\">\n                    <h1 class=\"headline-lg\" style=\"margin: 0; font-family: 'Inter', sans-serif; font-size: 32px; font-weight: 800; line-height: 40px; color: #1a1c1c; letter-spacing: -0.02em;\">\n                      <a href=\"${heroStory.Link}\"\n   style=\"color:#1a1c1c;text-decoration:none;\">\n   ${heroStory.Title}\n</a>\n\n                    </h1>\n                  </td>\n                </tr>\n                <tr>\n                  <td style=\"padding-bottom: 24px;\">\n                    <p style=\"margin: 0; font-family: 'Inter', sans-serif; font-size: 16px; line-height: 24px; color: #434657;\">\n                     ${heroStory.Insights || \"\"}\n                    </p>\n                  </td>\n                </tr>\n                <tr>\n                  <td>\n                    <table border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n                      <tr>\n                        <!-- Electric Blue primary button with rounded-lg styling -->\n                        <td style=\"background-color: #0047ff; border-radius: 8px; padding: 14px 28px; text-align: center;\">\n                          <a href=\"${heroStory.Link}\"target=\"_blank\" style=\"font-family:'Inter',sans-serif;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;\">READ STORY</a>\n                        </td>\n                      </tr>\n                    </table>\n                  </td>\n                </tr>\n              </table>\n            </td>\n          </tr>\n          \n          <!-- Spacing (stack-xl) -->\n          <tr>\n            <td class=\"stack-xl\" style=\"height: 64px; line-height: 64px; font-size: 64px;\">&nbsp;</td>\n          </tr>\n          \n          <!-- More News and Insights Feed -->\n          <tr>\n            <td class=\"mobile-padding\" style=\"padding: 0 24px;\">\n              <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n                <tr>\n                  <td style=\"border-top: 1px solid #eeeeee; padding-top: 24px; padding-bottom: 20px;\">\n                    <span style=\"font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700; color: #1a1c1c; letter-spacing: 0.05em; text-transform: uppercase;\">MORE NEWS AND INSIGHTS</span>\n                  </td>\n                </tr>\n                \n                ${moreNewsHTML}\n          \n          <!-- Spacing (stack-lg) -->\n          <tr>\n            <td class=\"stack-lg\" style=\"height: 40px; line-height: 40px; font-size: 40px;\">&nbsp;</td>\n          </tr>\n          \n          <!-- Macro Trends Containment Card -->\n          <tr>\n            <td class=\"mobile-padding\" style=\"padding: 0 24px;\">\n              <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"border: 1px solid #e8e8e8; border-radius: 4px; background-color: #ffffff;\">\n                <tr>\n                  <td style=\"padding: 24px;\">\n                    <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n                      <tr>\n                        <td style=\"padding-bottom: 16px; font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 700; color: #1a1c1c; letter-spacing: 0.05em; text-transform: uppercase;\">\n                          MACRO TRENDS\n                        </td>\n                      </tr>\n                      ${macroTrendsHtml}                          </table>\n                        </td>\n                      </tr>\n                    </table>\n                  </td>\n                </tr>\n              </table>\n            </td>\n          </tr>\n          \n          <!-- Spacing (stack-lg) -->\n          <tr>\n            <td class=\"stack-lg\" style=\"height: 40px; line-height: 40px; font-size: 40px;\">&nbsp;</td>\n          </tr>\n          \n          <!-- Call To Action Subscription Form (Electric Blue Block) -->\n          <tr>\n            <td class=\"mobile-padding\" style=\"padding: 0 24px;\">\n              <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"background-color: #0047ff; border-radius: 4px;\">\n                <tr>\n                  <td style=\"padding: 32px; text-align: center;\">\n                    <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n                      <tr>\n                        <td align=\"center\" style=\"font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 700; color: #ffffff; padding-bottom: 20px; letter-spacing: -0.01em;\">\n                          Enjoying these insights?\n                        </td>\n                      </tr>\n                      <tr>\n                        <td align=\"center\">\n                          <!-- Flat Form Mockup (Seamlessly combines \"input\" cell and \"join\" cell) -->\n                          <table border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"width: 100%; max-width: 400px; background-color: #ffffff; border-radius: 4px; overflow: hidden; border-collapse: collapse;\">\n                            <tr>\n                              <!-- Input mockup -->\n                              <td align=\"left\" style=\"background-color: #ffffff; padding: 14px 16px; margin: 0;\">\n                                <span style=\"font-family: 'Inter', sans-serif; font-size: 14px; color: #747688;\">Enter your email</span>\n                              </td>\n                              <!-- Action Button -->\n                              <td align=\"right\" width=\"100\" style=\"background-color: #1a1c1c; margin: 0; padding: 0;\">\n                                <a href=\"#\" style=\"display: block; font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 700; color: #ffffff; text-decoration: none; text-align: center; padding: 14px 24px; letter-spacing: 0.05em; line-height: 1;\">JOIN</a>\n                              </td>\n                            </tr>\n                          </table>\n                        </td>\n                      </tr>\n                    </table>\n                  </td>\n                </tr>\n              </table>\n            </td>\n          </tr>\n          \n          <!-- Spacing (stack-lg) -->\n          <tr>\n            <td class=\"stack-lg\" style=\"height: 40px; line-height: 40px; font-size: 40px;\">&nbsp;</td>\n          </tr>\n          \n        </table> <!-- [/MAIN CARD CONTAINER] -->\n        \n        <!-- Footer Area -->\n        <table\n  class=\"container\"\n  width=\"640\"\n  border=\"0\"\n  cellspacing=\"0\"\n  cellpadding=\"0\"\n  align=\"center\"\n  style=\"\n    width:640px;\n    background-color:#f9f9f9;\n    margin:0 auto;\n  \">\n         <tr>\n  <td align=\"center\" style=\"padding: 20px 24px 8px 24px;\">\n\n    <a href=\"https://your-destination-url.com\"\n       target=\"_blank\"\n       style=\"text-decoration:none;\">\n\n      <img src=\"https://raw.githubusercontent.com/rushikeshJiostar/STARLAB_Logo/refs/heads/main/Starlab-Logo-Black.png\" \n           alt=\"STARLAB\"\n           width=\"140\"\n           style=\"display:block; border:0; max-width:120px; height:auto;\" />\n\n    </a>\n\n  </td>\n</tr>\n               \n                \n                <!-- Unsubscribe and Action Links -->\n                <tr>\n                  <td align=\"center\" style=\"padding-bottom: 6px;\">\n                    <table border=\"0\" cellspacing=\"0\" cellpadding=\"0\" align=\"center\">\n                      <tr>\n                        <td>\n                          <a href=\"#\" style=\"font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; color: #747688; text-decoration: none; letter-spacing: 0.1em; text-transform: uppercase;\">UNSUBSCRIBE</a>\n                        </td>\n                        <td style=\"padding: 0 12px; font-family: 'Inter', sans-serif; font-size: 11px; color: #747688;\">&bull;</td>\n                        <td>\n                          <a href=\"#\" style=\"font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; color: #747688; text-decoration: none; letter-spacing: 0.1em; text-transform: uppercase;\">VIEW IN BROWSER</a>\n                        </td>\n                      </tr>\n                    </table>\n                  </td>\n                </tr>\n                <!-- Copyright notice -->\n                <tr>\n                  <td align=\"center\" style=\"font-family: 'Inter', sans-serif; font-size: 11px; color: #747688; letter-spacing: 0.05em; text-transform: uppercase;\">\n                    &copy; 2026 STARLAB. ALL RIGHTS RESERVED.\n                  </td>\n                </tr>\n              </table>\n            </td>\n          </tr>\n        </table>\n        \n      </td>\n    </tr>\n  </table>\n</body>\n</html>\n`;\n\nreturn [{\n  json: {\n    html\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        320
+      ],
+      "id": "4dbfd519-5983-4e66-93ef-67c679abaff7",
+      "name": "Figma Template"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1328,
+        -48
+      ],
+      "id": "c517d3fe-c12b-4931-8b1a-96698443c30e",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const startupArticles = $('Merge1').all();\n\nconst macroTrends =\n  $('Macro Trends').first().json.macroTrends;\n\nconst executiveSummary =\n  $('Code in JavaScript3').first().json.executiveSummary;\n\nreturn [\n  {\n    json: {\n      startupArticles,\n      macroTrends,\n      executiveSummary\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1968,
+        304
+      ],
+      "id": "0fe9e670-c395-4371-9412-bf1b4fc51786",
+      "name": "Code in JavaScript4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Sort By latest news",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Top_News": {
+      "main": [
+        [
+          {
+            "node": "Input Node",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Hero Story",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate": {
+      "main": [
+        [
+          {
+            "node": "Top_News",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort By latest news": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML Email Template": {
+      "main": [
+        []
+      ]
+    },
+    "Input Node": {
+      "main": [
+        [
+          {
+            "node": "Macro Trends AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Macro Trends AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Macro Trends": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Macro Trends AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Macro Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upgraded Template": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Executive Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Executive Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executive Summary": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Figma Template": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hero Story": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Figma Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "de138d6b-7234-4f28-b8fe-c8b37afd5247",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "dc30540ca25e296de48d40bfc1859fb0fc52ac1c26b6fef97d5711cae09aa517"
+  },
+  "id": "St8ONkiZnmAFHXNI",
+  "tags": []
+}
